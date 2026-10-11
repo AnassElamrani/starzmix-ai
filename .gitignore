@@ -219,3 +219,8 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 .DS_Store
+
+# Claude Code (local only)
+CLAUDE.md
+CLAUDE.local.md
+.claude/
