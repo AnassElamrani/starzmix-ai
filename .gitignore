@@ -224,3 +224,6 @@ __marimo__/
 CLAUDE.md
 CLAUDE.local.md
 .claude/
+
+# Internal documentation (local only)
+docs/
