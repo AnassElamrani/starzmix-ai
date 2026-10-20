@@ -59,10 +59,35 @@ tools = [
                 },
                 "limit": {
                     "type": ["integer", "null"],
-                    "description": "Maximum number of musicians to return (default 20, max 50), or null",
+                    "description": "Maximum number of musicians to return (default 10, max 50), or null",
                 },
             },
             "required": ["city", "genre", "instrument", "limit"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+    {
+        "type": "function",
+        "name": "find_nearest_musicians",
+        "description": "Find the musicians closest to the user asking, ranked by distance in km (same city first, then the nearest cities). Use it for 'closest', 'nearest', 'near me', 'around me'. The user's location is known automatically; never ask for it unless this tool returns an error. Distance is city-level: everyone in one city is at the same distance.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "instrument": {
+                    "type": ["string", "null"],
+                    "description": "Exact instrument name from list_instruments, or null",
+                },
+                "genre": {
+                    "type": ["string", "null"],
+                    "description": "Exact genre name from list_genres, or null",
+                },
+                "limit": {
+                    "type": ["integer", "null"],
+                    "description": "How many musicians to return (default 5, max 50), or null",
+                },
+            },
+            "required": ["instrument", "genre", "limit"],
             "additionalProperties": False,
         },
         "strict": True,
