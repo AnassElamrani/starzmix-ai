@@ -1,12 +1,14 @@
 from uuid import UUID
 
 from sqlmodel import Session, select
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import joinedload, selectinload
 from app.cities.models import City
 from app.instruments.models import Instrument
 from app.genres.models import Genre
 from app.musicians.models import MusicianProfile
+from app.posts.models import Post
+from app.core.config import MAX_RESULTS
 
 def list_cities(session : Session):
     cities = session.exec(select(City)).all()
@@ -44,7 +46,7 @@ def search_musicians(
         query = query.where(MusicianProfile.instruments.any(Instrument.name.ilike(instrument)))
     if exclude_profile_id:
         query = query.where(MusicianProfile.id != exclude_profile_id)  # never return the asker to themselves
-    musicians = session.exec(query.limit(limit)).all()
+    musicians = session.exec(query.limit(min(limit, MAX_RESULTS))).all()  # never more than MAX_RESULTS rows
     return [to_musician_summary(m) for m in musicians]
 
 
@@ -101,8 +103,58 @@ def find_nearest_musicians(
         query = query.where(MusicianProfile.instruments.any(Instrument.name.ilike(instrument)))
     if exclude_profile_id:
         query = query.where(MusicianProfile.id != exclude_profile_id)
-    query = query.order_by(distance_km, MusicianProfile.id).limit(limit)  # id: stable order inside a city
+    query = query.order_by(distance_km, MusicianProfile.id).limit(min(limit, MAX_RESULTS))  # id: stable order inside a city
     return [
         {**to_musician_summary(musician), "distance_km": round(distance)}
         for musician, distance in session.exec(query).all()
     ]
+
+
+def search_posts(
+    session: Session,
+    post_type: str | None = None,
+    city: str | None = None,
+    genre: str | None = None,
+    instrument: str | None = None,
+    keyword: str | None = None,
+    limit: int = 10,
+    exclude_user_id: UUID | None = None,
+):
+    """Posts (offers and requests), newest first. The city is the author's city: post has no city column."""
+    # outer joins ≈ LEFT JOIN: a post whose author has no musician profile or no city is still found (city = None)
+    query = (
+        select(Post, City.name)
+        .outerjoin(MusicianProfile, MusicianProfile.user_id == Post.user_id)
+        .outerjoin(City, MusicianProfile.city_id == City.id)
+        .options(joinedload(Post.genre), joinedload(Post.instrument))
+    )
+    if post_type:
+        query = query.where(Post.type == post_type.upper())
+    if city:
+        query = query.where(City.name.ilike(city))
+    if genre:
+        query = query.where(Post.genre.has(Genre.name.ilike(genre)))
+    if instrument:
+        query = query.where(Post.instrument.has(Instrument.name.ilike(instrument)))
+    if keyword:
+        # autoescape: a % or _ typed by the user is matched literally, not as a wildcard
+        query = query.where(or_(Post.title.icontains(keyword, autoescape=True),
+                                Post.content.icontains(keyword, autoescape=True)))
+    if exclude_user_id:
+        query = query.where(Post.user_id != exclude_user_id)  # never return the asker's own posts
+    query = query.order_by(Post.created_at.desc(), Post.id).limit(min(limit, MAX_RESULTS))
+    return [to_post_summary(post, city_name) for post, city_name in session.exec(query).all()]
+
+
+def to_post_summary(post: Post, city_name: str | None):
+    # only what the model needs to choose and answer; Spring renders the post card from the id
+    return {
+        "id": post.id,
+        "type": post.type,
+        "title": post.title,
+        "content": post.content,  # at most 255 characters in the database
+        "genre": post.genre.name if post.genre else None,
+        "instrument": post.instrument.name if post.instrument else None,
+        "city": city_name,
+        "created_at": post.created_at.date().isoformat(),
+    }

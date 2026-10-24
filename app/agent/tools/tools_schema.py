@@ -1,6 +1,8 @@
 # Tool definitions sent to OpenAI (function calling).
 # With "strict": True, every parameter must be in "required"; optional ones accept null.
 
+from app.core.config import MAX_RESULTS
+
 tools = [
     {
         "type": "function",
@@ -59,7 +61,7 @@ tools = [
                 },
                 "limit": {
                     "type": ["integer", "null"],
-                    "description": "Maximum number of musicians to return (default 10, max 50), or null",
+                    "description": f"Maximum number of musicians to return (default {min(10, MAX_RESULTS)}, max {MAX_RESULTS}), or null",
                 },
             },
             "required": ["city", "genre", "instrument", "limit"],
@@ -84,10 +86,48 @@ tools = [
                 },
                 "limit": {
                     "type": ["integer", "null"],
-                    "description": "How many musicians to return (default 5, max 50), or null",
+                    "description": f"How many musicians to return (default {min(5, MAX_RESULTS)}, max {MAX_RESULTS}), or null",
                 },
             },
             "required": ["instrument", "genre", "limit"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+    {
+        "type": "function",
+        "name": "search_posts",
+        "description": "Search posts on starzmix (announcements users publish, e.g. 'looking for a drummer'), newest first. All filters are combined with AND; pass null for a filter the user did not mention. Many posts have no genre or instrument set, so prefer keyword when the user describes what the post is about.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": ["string", "null"],
+                    "enum": ["OFFER", "REQUEST", None],
+                    "description": "Post type, or null for both",
+                },
+                "city": {
+                    "type": ["string", "null"],
+                    "description": "Exact city name from list_cities (the author's city), or null",
+                },
+                "genre": {
+                    "type": ["string", "null"],
+                    "description": "Exact genre name from list_genres, or null",
+                },
+                "instrument": {
+                    "type": ["string", "null"],
+                    "description": "Exact instrument name from list_instruments, or null",
+                },
+                "keyword": {
+                    "type": ["string", "null"],
+                    "description": "One word to find in the title or text, in the language the posts are likely written in (e.g. 'drummer', 'gig'), or null",
+                },
+                "limit": {
+                    "type": ["integer", "null"],
+                    "description": f"Maximum number of posts to return (default {min(10, MAX_RESULTS)}, max {MAX_RESULTS}), or null",
+                },
+            },
+            "required": ["type", "city", "genre", "instrument", "keyword", "limit"],
             "additionalProperties": False,
         },
         "strict": True,
