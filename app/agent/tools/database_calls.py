@@ -9,6 +9,8 @@ from app.genres.models import Genre
 from app.musicians.models import MusicianProfile
 from app.posts.models import Post
 from app.core.config import MAX_RESULTS
+from app.core.tracing import clean_inputs
+from langsmith import traceable
 
 def list_cities(session : Session):
     cities = session.exec(select(City)).all()
@@ -62,6 +64,7 @@ def to_musician_summary(musician: MusicianProfile):
         "bio": musician.bio,
     }
 
+@traceable(process_inputs=clean_inputs, process_outputs=lambda output: {"profile_found": output is not None})
 def get_asker_profile(session: Session, user_id: UUID):
     """The asking user's own musician profile (or None if they have none), with city, genres and instruments."""
     query = select(MusicianProfile).where(MusicianProfile.user_id == user_id).options(

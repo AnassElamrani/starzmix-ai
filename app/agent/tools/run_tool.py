@@ -1,4 +1,6 @@
 import json
+from langsmith import traceable
+from app.core.tracing import clean_inputs
 
 from sqlmodel import Session
 from app.agent.tools.database_calls import (
@@ -7,6 +9,7 @@ from app.agent.tools.database_calls import (
 from app.musicians.models import MusicianProfile
 
 
+@traceable(run_type="tool", process_inputs=clean_inputs)
 def run_tool(session: Session, name: str, arguments: str, asker: MusicianProfile | None = None):
     """Runs the Python function the model asked for and returns its result as a JSON string.
 

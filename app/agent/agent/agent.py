@@ -11,9 +11,12 @@ from app.agent.agent.memory import get_history, save_turn
 from app.agent.agent.prompts import SYSTEM_PROMPT, asker_context
 from app.core.config import MAX_RESULTS, OPENAI_MAX_RETRIES, OPENAI_MODEL, OPENAI_TIMEOUT_SECONDS
 from uuid import UUID
+from langsmith.wrappers import wrap_openai
+from langsmith import traceable
+from app.core.tracing import ask_inputs, clean_inputs
 
 
-client = OpenAI(timeout=OPENAI_TIMEOUT_SECONDS, max_retries=OPENAI_MAX_RETRIES)
+client = wrap_openai(OpenAI(timeout=OPENAI_TIMEOUT_SECONDS, max_retries=OPENAI_MAX_RETRIES))
 
 # The list_* tools are not sent: their values are in the prompt instead, which saves a whole model round.
 AGENT_TOOLS = [t for t in tools if not t["name"].startswith("list_")]
@@ -23,6 +26,7 @@ VOCABULARY_TTL_SECONDS = 600
 _vocabulary_cache = {"text": None, "loaded_at": 0.0}
 
 
+@traceable(process_inputs=clean_inputs)
 def stored_values(session: Session) -> str:
     """The exact names the search tools accept, as one system message (cached)."""
     now = time.monotonic()
@@ -58,7 +62,7 @@ RESPONSE_FORMAT = {
     }
 }
 
-
+@traceable(name="ask", process_inputs=ask_inputs)
 def ask(session: Session, prompt: str, user_id: UUID, model: str = OPENAI_MODEL):
     """Returns {"answer": str, "musician_profile_ids": [...], "post_ids": [...]}."""
     asker = get_asker_profile(session, user_id)
@@ -109,6 +113,7 @@ def ask(session: Session, prompt: str, user_id: UUID, model: str = OPENAI_MODEL)
             "musician_profile_ids": [], "post_ids": []}
 
 
+@traceable
 def build_result(output_text: str, seen_musician_ids: set[str], seen_post_ids: set[str]):
     """Parses the model's JSON and keeps only ids that really came from search results, in the model's order."""
     try:
