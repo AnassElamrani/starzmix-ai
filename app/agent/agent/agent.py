@@ -9,11 +9,11 @@ from app.agent.tools.run_tool import run_tool
 from app.agent.tools.database_calls import get_asker_profile, list_cities, list_genres, list_instruments
 from app.agent.agent.memory import get_history, save_turn
 from app.agent.agent.prompts import SYSTEM_PROMPT, asker_context
-from app.core.config import MAX_RESULTS
+from app.core.config import MAX_RESULTS, OPENAI_MAX_RETRIES, OPENAI_MODEL, OPENAI_TIMEOUT_SECONDS
 from uuid import UUID
 
 
-client = OpenAI()
+client = OpenAI(timeout=OPENAI_TIMEOUT_SECONDS, max_retries=OPENAI_MAX_RETRIES)
 
 # The list_* tools are not sent: their values are in the prompt instead, which saves a whole model round.
 AGENT_TOOLS = [t for t in tools if not t["name"].startswith("list_")]
@@ -59,11 +59,12 @@ RESPONSE_FORMAT = {
 }
 
 
-def ask(session: Session, prompt: str, user_id: UUID, model: str = "gpt-6-luna"):
+def ask(session: Session, prompt: str, user_id: UUID, model: str = OPENAI_MODEL):
     """Returns {"answer": str, "musician_profile_ids": [...], "post_ids": [...]}."""
     asker = get_asker_profile(session, user_id)
-    print_json("asker", {"user_id": user_id, "profile_found": asker is not None,
-                          "city": asker.city.name if asker and asker.city else None})
+
+    print_json("stored values : ", stored_values(session))
+   
     history = get_history(user_id)  # the user's last questions and answers, so follow-ups like "only jazz" make sense
     input_list = [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -75,15 +76,12 @@ def ask(session: Session, prompt: str, user_id: UUID, model: str = "gpt-6-luna")
     seen_musician_ids: set[str] = set()  # ids that really came back from a search tool in this request
     seen_post_ids: set[str] = set()
 
-    # print_json("question", prompt)
 
     for round_number in range(1, MAX_ROUNDS + 1):
         response = client.responses.create(model=model, input=input_list, tools=AGENT_TOOLS, text=RESPONSE_FORMAT)
-        # print_json(f"round {round_number}: model output", response.output)
 
         tool_calls = [item for item in response.output if item.type == "function_call"]
-        # print_json("response.output : ", response.output)
-        # print_json("tool_calls : ", tool_calls)
+
         if not tool_calls:
             # print_json("final answer", response.output_text)
             result = build_result(response.output_text, seen_musician_ids, seen_post_ids)  # the model answered: done
