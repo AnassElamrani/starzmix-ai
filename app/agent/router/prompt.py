@@ -12,7 +12,6 @@ agentRouter = APIRouter(tags=["agent"], dependencies=[Depends(verify_api_key)]) 
 
 @agentRouter.post('/prompt', response_model=PromptResponseDto)
 def prompt(body : PromptRequestDto, session: SessionDep):
-    print('--->', body)
     try:
         result = ask(session, body.prompt, body.user_id)
     except openai.APIError:

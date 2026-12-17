@@ -13,9 +13,6 @@ def print_json(label: str, data=None):
     """
     if not DEBUG:
         return
-    value = _to_jsonable(data)
-    print(f"\n===== {label} =====")
-    print(value if isinstance(value, str) else json.dumps(value, indent=2, ensure_ascii=False, default=str))
 
 
 def _to_jsonable(data):

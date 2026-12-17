@@ -7,5 +7,5 @@ from pydantic.alias_generators import to_camel
 class PromptRequestDto(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
-    prompt: str = Field(min_length=1)  # as the user typed it; Spring already enforces not-blank and the length cap
+    prompt: str = Field(min_length=10, max_length=500)  # as the user typed it; Spring already enforces not-blank and the length cap
     user_id: UUID                      # users.id of the asker (not musician_profile.id), set by Spring from the JWT

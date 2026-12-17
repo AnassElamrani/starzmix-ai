@@ -4,6 +4,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+ENV = os.environ.get("ENV", "local")
+
 # Most musicians or posts one answer (and one tool call) can return, so a user can't list the whole app.
 # Optional in .env: defaults to 10 if missing.
 MAX_RESULTS = int(os.environ.get("MAX_RESULTS", "10"))
